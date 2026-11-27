@@ -326,6 +326,10 @@ export const env = {
   // closed the anchor's window without finishing; without this the link would
   // stay `offramp_pending` indefinitely.
   offrampInteractiveTimeoutMs: num("OFFRAMP_INTERACTIVE_TIMEOUT_MS", 3_600_000),
+  // How often the refund confirmation poller asks Horizon about submitted
+  // refunds, in milliseconds (issue #538). The poller itself only starts when
+  // `refundsEnabled` above is on. Default 15000.
+  refundPollIntervalMs: num("REFUND_POLL_INTERVAL_MS", 15_000),
   // Testnet-only convenience secret for demo scripts (pnpm demo:seed / pnpm demo:reset).
   // Never set on public network.
   defaultSellerSecret: process.env.DEFAULT_SELLER_SECRET || undefined,
