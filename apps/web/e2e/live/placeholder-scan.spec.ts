@@ -1,5 +1,6 @@
 import { test, expect, request as playwrightRequest } from "@playwright/test";
 import { liveApiUrl, liveWebUrl } from "../urls";
+import { isDemoUnavailable } from "./demo";
 
 /**
  * Placeholder scan over the rendered production HTML (issue 5.7): the last
@@ -32,7 +33,9 @@ test("@live the landing page carries no placeholder strings", async ({ page }) =
 
 test("@live the demo checkout and receipt carry no placeholder strings", async ({ page }) => {
   const api = await playwrightRequest.newContext({ baseURL: liveApiUrl() });
-  const demo = (await (await api.get("/demo/link")).json()) as { id: string | null };
+  const demoRes = await api.get("/demo/link");
+  test.skip(await isDemoUnavailable(demoRes), "the demo link is testnet-only and the target is mainnet");
+  const demo = (await demoRes.json()) as { id: string | null };
   test.skip(!demo.id, "no seeded demo link on this deployment (run pnpm demo:seed)");
 
   await page.goto(`${liveWebUrl()}/pay/${demo.id}`);

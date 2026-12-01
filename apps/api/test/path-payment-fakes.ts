@@ -39,6 +39,8 @@ export function horizonError(status: number): Error {
 /** Canned records, scripted failures, and a record of what was asked. */
 export class StubHorizon implements HorizonClient {
   records: PathRecord[] = [];
+  /** When set, answers by the amount asked for, instead of `records`. */
+  recordsFor: ((amount: string) => PathRecord[]) | null = null;
   failures: unknown[] = [];
   calls: { source: string | Asset[]; destination: Asset; amount: string }[] = [];
   /** Runs when Horizon is asked, for tests that care what happened before. */
@@ -51,7 +53,7 @@ export class StubHorizon implements HorizonClient {
         this.onCall();
         const failure = this.failures.shift();
         if (failure !== undefined) throw failure;
-        return { records: [...this.records] };
+        return { records: [...(this.recordsFor?.(amount) ?? this.records)] };
       },
     };
   }

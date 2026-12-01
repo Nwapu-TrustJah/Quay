@@ -1,5 +1,6 @@
 import { test, expect, request as playwrightRequest } from "@playwright/test";
 import { liveApiUrl, liveWebUrl } from "../urls";
+import { isDemoUnavailable } from "./demo";
 
 /**
  * The stranger path against the DEPLOYED demo (issue 5.7): what a first-time
@@ -31,6 +32,7 @@ test("@live the landing page renders for a clean browser context", async ({ page
 test("@live the demo checkout page renders — the exact stranger path", async ({ page }) => {
   const api = await playwrightRequest.newContext({ baseURL: liveApiUrl() });
   const demoRes = await api.get("/demo/link");
+  test.skip(await isDemoUnavailable(demoRes), "the demo link is testnet-only and the target is mainnet");
   expect(demoRes.ok(), await demoRes.text()).toBeTruthy();
   const demo = (await demoRes.json()) as { id: string | null };
   test.skip(!demo.id, "no seeded demo link on this deployment (run pnpm demo:seed)");

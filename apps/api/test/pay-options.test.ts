@@ -79,6 +79,7 @@ function serviceWith(over: Partial<PathPaymentsConfig> | null = {}): LinkService
           pathPayments: {
             enabled: true,
             maxSlippageBps: 100,
+            maxPriceImpactBps: 300,
             sourceAssets: [XLM],
             quoteTtlMs: 30_000,
             horizon,
@@ -127,8 +128,9 @@ describe("LinkService.getPayOptions", () => {
       ],
     } satisfies PayOptions);
 
-    // Horizon was asked once, for paths from this account to exactly the link.
-    expect(horizon.calls).toHaveLength(1);
+    // Horizon was asked for paths from this account to exactly the link, then
+    // for 1% of it, to compare prices.
+    expect(horizon.calls.map((call) => call.amount)).toEqual(["10", "0.1"]);
     const asked = horizon.calls[0]!;
     expect(asked.source).toBe(BUYER);
     expect([asked.destination.getCode(), asked.destination.getIssuer()]).toEqual(["USDC", USDC_ISSUER]);
@@ -255,7 +257,8 @@ describe("LinkService.getPayOptions", () => {
     horizon.failures = [horizonError(429)];
     const result = await serviceWith().getPayOptions("lnk_1", BUYER);
     expect(result.options).toHaveLength(1);
-    expect(horizon.calls).toHaveLength(2);
+    // The refused attempt, the retry, then the 1% quote.
+    expect(horizon.calls).toHaveLength(3);
   });
 
   it("answers 502, not retryable, when Horizon refuses the search outright", async () => {
@@ -268,7 +271,7 @@ describe("LinkService.getPayOptions", () => {
   it("offers nothing, without an error, to an account that is not on the ledger", async () => {
     horizon.failures = [horizonError(404)];
     const result = await serviceWith().getPayOptions("lnk_1", BUYER);
-    expect(result).toEqual({ linkAsset: USDC, amount: "10", options: [] });
+    expect(result).toEqual({ linkAsset: USDC, amount: "10", options: [], reason: "no_path" });
     expect(horizon.calls).toHaveLength(1);
   });
 
@@ -276,6 +279,30 @@ describe("LinkService.getPayOptions", () => {
     horizon.records = [];
     const result = await serviceWith().getPayOptions("lnk_1", BUYER);
     expect(result.options).toEqual([]);
+    expect(result.reason).toBe("no_path");
+  });
+
+  // 10 USDC costs `full` XLM; 1% of it, 0.1 USDC, costs 1 XLM (10 XLM per USDC).
+  const book = (full: string) => (amount: string) => [pathRecord(XLM, amount === "10" ? full : "1", [], amount)];
+
+  it("offers a path whose price impact is at the limit", async () => {
+    horizon.recordsFor = book("103"); // 3% worse than the slice
+    const result = await serviceWith().getPayOptions("lnk_1", BUYER);
+    expect(result.options.map((option) => option.sourceAmount)).toEqual(["103"]);
+    expect(result.reason).toBeUndefined();
+  });
+
+  it("hides a path whose price impact is above the limit", async () => {
+    horizon.recordsFor = book("103.0000001");
+    const result = await serviceWith().getPayOptions("lnk_1", BUYER);
+    expect(result).toEqual({ linkAsset: USDC, amount: "10", options: [], reason: "no_path" });
+  });
+
+  it("hides a path with no quote for the 1% to compare against", async () => {
+    horizon.recordsFor = (amount) => (amount === "10" ? [pathRecord(XLM, "100")] : []);
+    const result = await serviceWith().getPayOptions("lnk_1", BUYER);
+    expect(result.options).toEqual([]);
+    expect(result.reason).toBe("no_path");
   });
 
   it("does not ask Horizon to quote an amount of zero", async () => {

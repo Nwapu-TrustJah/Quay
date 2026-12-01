@@ -6,17 +6,15 @@
 //
 // No external monitoring service required: this is the whole check.
 //
-// Environments: testnet is always checked, using the same env vars and target
-// ids (`api` / `web` / `synthetic`) this script has always used — existing
-// history and badge files keep working with no migration. Mainnet is checked
-// only once UPTIME_MAINNET_API_URL is actually set (a repo Actions variable,
-// see docs/RUNBOOK.md): unlike testnet there is no default of any kind, on
-// purpose — render.mainnet.yaml's own guidance is that a default here would
-// silently mean "the testnet sandbox", and a mainnet outage that goes
-// unreported because the checker quietly monitored the wrong service is worse
-// than one that's honestly unconfigured. Mainnet's targets are prefixed
-// (`mainnet-api` / `mainnet-web` / `mainnet-synthetic`) so they get their own
-// history series and never collide with testnet's.
+// Environments: each is checked only once its API URL is set (a repo Actions
+// variable, see docs/RUNBOOK.md). Neither has a default, on purpose: a guessed
+// URL is how the badges came to measure a retired service, and a mainnet outage
+// that goes unreported because the checker quietly watched the wrong service is
+// worse than one that is honestly unconfigured. Testnet keeps the target ids
+// (`api` / `web` / `synthetic`) this script has always used; mainnet's are
+// prefixed (`mainnet-api` / `mainnet-web` / `mainnet-synthetic`) so the two
+// never share a history series. A target that has not been checked for
+// HISTORY_DAYS is dropped from the state file.
 //
 // `mainnet-synthetic` is a READ-ONLY authenticated probe (issue 8.27 / #526):
 // `GET /links?limit=1` with a key scoped to `links:read` only, so every run
@@ -38,6 +36,7 @@ const statusPath = resolve(root, "docs/STATUS.md");
 
 const HISTORY_DAYS = 90;
 const FETCH_TIMEOUT_MS = 15000;
+const COLD_START_RETRY_TIMEOUT_MS = 60000;
 const FAILURE_THRESHOLD = 2;
 
 function envUrl(vars, name) {
@@ -55,10 +54,10 @@ export function buildEnvironments(vars = process.env) {
       id: "testnet",
       label: "Testnet",
       // Back-compat: UPTIME_API_URL / UPTIME_WEB_URL are the original,
-      // unprefixed names this script has always read; always defaults to the
-      // public testnet deploy so `pnpm sweep` works with zero setup.
-      apiUrl: envUrl(vars, "UPTIME_TESTNET_API_URL") ?? envUrl(vars, "UPTIME_API_URL") ?? "https://quay-api.onrender.com",
-      webUrl: envUrl(vars, "UPTIME_TESTNET_WEB_URL") ?? envUrl(vars, "UPTIME_WEB_URL") ?? "https://quay-web.vercel.app",
+      // unprefixed names this script has always read; now opt-in like mainnet
+      // with no hardcoded fallback URL.
+      apiUrl: envUrl(vars, "UPTIME_TESTNET_API_URL") ?? envUrl(vars, "UPTIME_API_URL"),
+      webUrl: envUrl(vars, "UPTIME_TESTNET_WEB_URL") ?? envUrl(vars, "UPTIME_WEB_URL"),
       // Dedicated least-privilege key (links:read + links:write) for the
       // synthetic write check — POST /links has required auth since 6.x.
       apiKey: envUrl(vars, "UPTIME_API_KEY"),
@@ -109,7 +108,7 @@ export function buildTargets(environments) {
       kind: "API",
       label: `${env.label} — API`,
       env,
-      check: () => checkGet(`${env.apiUrl}/health`),
+      check: () => checkApiHealth(`${env.apiUrl}/health`),
     });
     if (env.webUrl) {
       targets.push({
@@ -148,6 +147,43 @@ export function buildTargets(environments) {
 async function checkGet(url) {
   const res = await fetchWithTimeout(url, { method: "GET" });
   if (!res.ok) throw new Error(`${url} -> HTTP ${res.status}`);
+}
+
+/**
+ * Checks an API /health endpoint with tolerance for cold starts (issue 8.26).
+ * Free instances (such as Render) can sleep when idle and take ~30-40s to wake up.
+ * If the initial request times out (after FETCH_TIMEOUT_MS = 15s), we retry once
+ * with a longer timeout (COLD_START_RETRY_TIMEOUT_MS = 60s).
+ * The result is only recorded as up if the retry gets HTTP 200.
+ */
+export async function checkApiHealth(url, fetchImpl = fetchWithTimeout) {
+  const start = Date.now();
+  try {
+    const res = await fetchImpl(url, { method: "GET" }, FETCH_TIMEOUT_MS);
+    if (!res.ok) throw new Error(`${url} -> HTTP ${res.status}`);
+    return;
+  } catch (err) {
+    const isTimeout =
+      err?.name === "AbortError" ||
+      err?.name === "TimeoutError" ||
+      /aborted|timeout/i.test(err?.message ?? "");
+    if (!isTimeout) {
+      throw err;
+    }
+    const elapsedMs = Date.now() - start;
+    console.log(
+      `[uptime] ${url} initial check timed out after ${elapsedMs}ms; retrying with ${COLD_START_RETRY_TIMEOUT_MS / 1000}s timeout for cold start...`,
+    );
+
+    const retryStart = Date.now();
+    const retryRes = await fetchImpl(url, { method: "GET" }, COLD_START_RETRY_TIMEOUT_MS);
+    const retryElapsedMs = Date.now() - retryStart;
+    if (retryRes.status === 200) {
+      console.log(`[uptime] ${url} cold start resolved in ${retryElapsedMs}ms (total ${Date.now() - start}ms)`);
+      return;
+    }
+    throw new Error(`${url} -> HTTP ${retryRes.status} on cold-start retry`);
+  }
 }
 
 /**
@@ -249,9 +285,9 @@ export async function checkSyntheticLink(apiUrl, apiKey, fetchImpl = fetchWithTi
   }
 }
 
-async function fetchWithTimeout(url, opts) {
+async function fetchWithTimeout(url, opts, timeoutMs = FETCH_TIMEOUT_MS) {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     return await fetch(url, { ...opts, signal: controller.signal });
   } finally {
@@ -273,6 +309,18 @@ function todayUTC() {
 
 function emptyTargetState() {
   return { consecutiveFailures: 0, lastStatus: null, lastCheckedAt: null, today: null, history: [] };
+}
+
+/**
+ * Drops targets nobody has checked for HISTORY_DAYS (issue 8.26). History is
+ * otherwise trimmed only when a target is checked, so a retired one (the old
+ * testnet `api` / `web` / `synthetic` rows) would stay in the file forever.
+ */
+export function pruneStaleTargets(state, now = Date.now()) {
+  const cutoff = now - HISTORY_DAYS * 24 * 60 * 60 * 1000;
+  for (const [id, t] of Object.entries(state.targets)) {
+    if (!(Date.parse(t.lastCheckedAt) >= cutoff)) delete state.targets[id];
+  }
 }
 
 /** Mutates `state.targets[id]` with this run's result; returns { justFailed, justRecovered }. */
@@ -384,6 +432,10 @@ async function main() {
   const state = await loadState();
   const events = [];
 
+  if (targets.length === 0) {
+    console.log("[uptime] no environment configured: set UPTIME_MAINNET_API_URL. Nothing was checked.");
+  }
+
   for (const target of targets) {
     const { outcome, message } = await evaluateTarget(target);
     if (outcome === "not-configured") {
@@ -398,6 +450,8 @@ async function main() {
     if (justFailed) events.push({ type: "failed", target });
     if (justRecovered) events.push({ type: "recovered", target });
   }
+
+  pruneStaleTargets(state);
 
   await mkdir(dirname(statePath), { recursive: true });
   await writeFile(statePath, JSON.stringify(state, null, 2) + "\n");

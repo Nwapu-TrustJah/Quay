@@ -640,8 +640,16 @@ payment.
 | `path` | The assets traded through between source and destination, in order. Empty for a direct trade. |
 | `quotedAt`, `expiresAt` | Epoch milliseconds. `expiresAt` is `quotedAt` plus `PATH_QUOTE_TTL_MS` (default 30000). Ask again once it has passed. |
 
+An option is left out when the market is too thin: the API also quotes 1% of the
+amount, and drops any asset whose price per unit for the full amount is more than
+`PATH_PAYMENTS_MAX_PRICE_IMPACT_BPS` (default 300) worse than that, or that has
+no quote for the 1%.
+
 `options` is empty when the account holds nothing it may pay with, when there
-is no path, and when the account does not exist on the ledger.
+is no path, when every path is too thin, and when the account does not exist on
+the ledger. The response then also carries `"reason": "no_path"`: only the link
+asset can pay it. A link with nothing left to pay has an empty list and no
+`reason`.
 
 The response carries `Cache-Control: no-store`.
 

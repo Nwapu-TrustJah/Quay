@@ -260,6 +260,7 @@ describe("submitPayment — path payments", () => {
       pathPayments: {
         enabled: true,
         maxSlippageBps: 100,
+        maxPriceImpactBps: 300,
         sourceAssets: [XLM],
         quoteTtlMs: TTL_MS,
         horizon,

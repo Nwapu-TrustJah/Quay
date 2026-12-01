@@ -377,6 +377,15 @@ p { text-wrap: pretty; }
 .memo-note .v { font-family: var(--mono); font-size: 14px; word-break: break-all; }
 .wallet-pay { margin: 12px 0 0; }
 .wallet-pay + .btn { margin-top: 12px; }
+/* Pay-with choice (issue 5.47). Left-aligned inside the centred checkout: a
+   radio group is read line by line, and centred options are hard to scan. */
+.pay-choice { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px 14px; margin: 0 0 12px; text-align: left; min-width: 0; max-width: 100%; overflow-wrap: break-word; }
+.pay-choice legend { font-size: 12px; color: var(--muted); padding: 0 6px; }
+.pay-choice label { display: flex; align-items: flex-start; gap: 8px; padding: 5px 0; font-size: 14px; line-height: 1.4; cursor: pointer; }
+.pay-choice input[type="radio"] { margin: 3px 0 0; accent-color: var(--accent); flex: none; }
+.pay-choice__countdown { margin: 8px 0 0; font-size: 12px; color: var(--muted); }
+.pay-choice__countdown--expired { color: var(--amber); }
+.pay-choice__hint { margin: 8px 0 0; font-size: 12px; color: var(--muted); }
 .status-rail { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 20px; font-size: 13px; color: var(--muted); }
 /* Expiry countdown. The warning variant is deliberately amber rather than the
    error red used for terminal states: the link is still payable here, and a
@@ -561,10 +570,10 @@ p { text-wrap: pretty; }
    to fit a 680px-tall frame with no page chrome to spare. Sized/checked
    against the "active - waiting for payment" render, the tallest state
    (title + amount + QR + memo note + status rail). */
-.checkout--embed .title { font-size: 14px; margin-bottom: 16px; }
-.checkout--embed .amount-hero { font-size: 34px; }
-.checkout--embed .qr-wrap { margin: 16px 0 6px; padding: 12px; }
-.checkout--embed .memo-note { margin: 14px 0; padding: 10px 12px; }
+.checkout--embed .title { font-size: 14px; margin-bottom: 12px; }
+.checkout--embed .amount-hero { font-size: 32px; }
+.checkout--embed .qr-wrap { margin: 12px 0 4px; padding: 10px; }
+.checkout--embed .memo-note { margin: 10px 0; padding: 8px 10px; }
 .checkout--embed .status-rail { margin-top: 14px; }
 .checkout--embed .settled-check,
 .checkout--embed .status-icon,
@@ -574,6 +583,15 @@ p { text-wrap: pretty; }
   font-size: 20px;
   margin-bottom: 8px;
 }
+
+/* The asset choice (5.47) appears after the wallet connects and must leave the
+   pay button on screen without scrolling (issue 5.49). */
+.checkout--embed .wallet-pay { margin-top: 8px; }
+.checkout--embed .pay-choice { padding: 4px 10px 6px; margin-bottom: 8px; }
+.checkout--embed .pay-choice legend { font-size: 11px; }
+.checkout--embed .pay-choice label { gap: 6px; padding: 2px 0; font-size: 12px; line-height: 1.35; }
+.checkout--embed .pay-choice__countdown { margin-top: 4px; font-size: 11px; white-space: nowrap; }
+.checkout--embed .pay-choice__hint { margin-top: 2px; font-size: 11px; }
 
 @media (prefers-reduced-motion: reduce) {
   .spinner { animation: none; }

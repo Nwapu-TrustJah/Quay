@@ -12,6 +12,8 @@ export interface PathPaymentsConfig {
   enabled: boolean;
   /** Slippage allowed on top of a quoted source amount, in basis points (issue 8.30). */
   maxSlippageBps: number;
+  /** An option whose price impact is above this, in basis points, is not offered (issue 2.18). */
+  maxPriceImpactBps: number;
   /** The assets a buyer may pay with. A quote in any other asset is not offered. */
   sourceAssets: AssetRef[];
   /** How long a quote stands, in milliseconds. */
@@ -43,6 +45,8 @@ export interface PayOptions {
   /** The outstanding amount of the link, which is what every option delivers. */
   amount: string;
   options: PayOption[];
+  /** Present when something is owed and no option survives: only the link asset can pay it. */
+  reason?: "no_path";
 }
 
 /** Lifetime of a quote when `PATH_QUOTE_TTL_MS` is unset. */

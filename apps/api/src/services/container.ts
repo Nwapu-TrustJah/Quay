@@ -377,6 +377,7 @@ export async function createContainer(): Promise<Container> {
     pathPayments: {
       enabled: env.pathPaymentsEnabled,
       maxSlippageBps: env.pathPaymentsMaxSlippageBps,
+      maxPriceImpactBps: env.pathPaymentsMaxPriceImpactBps,
       sourceAssets: [...env.pathPaymentsSourceAssets],
       quoteTtlMs: env.pathQuoteTtlMs,
       horizon: realHorizonClient(stellar.horizonUrl),
