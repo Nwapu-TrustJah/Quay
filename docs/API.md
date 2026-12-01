@@ -266,6 +266,7 @@ prints it once (so the endpoint is never open by default, even locally).
 | `payments_matched_total` | `outcome` (`paid`, `underpaid`, `asset_mismatch`, `no_memo`, `unknown_reference`) |
 | `link_status_transitions_total` | `to` |
 | `wallet_submissions_total` | `outcome` (`submitted`, `invalid_xdr`, `rejected`) |
+| `refund_submissions_total` | `outcome` (`submitted`, `replayed`, `unknown`, `invalid_xdr`, `mismatch`, `expired`, `rejected`) — `unknown` is a submit Horizon gave no definite answer to |
 | `webhook_attempts_total` | `result` (`ok`, `error`) — every retry counts separately |
 | `anchor_calls_total` | `method` (`quote`~SEP-38, `initiate`/`status`~SEP-6), `status` (`ok`, `error`, `rejected`) |
 | `anchor_auth_required_total` | `route` (`kyc_get`, `kyc_put`, `quote`, `cash_out`, `poll`) — seller had no live anchor session (403 `anchor_auth_required`); `poll` counts one per poll tick of a blocked job. Not counted by the circuit breaker, so invisible in `anchor_calls_total` |
