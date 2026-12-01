@@ -173,18 +173,79 @@ export async function checkRefundReceivingCapability(
   return { ok: true, destination: resolution.destination, memoRequired };
 }
 
-/** Whether a Horizon payment went to the destination the refund names. */
-function refundPaysDestination(refund: Refund, payment: HorizonPayment): boolean {
-  if (payment.to === refund.destination) {
-    // A plain G-address is right only when the refund names no sub-account;
-    // otherwise the prepared transaction addressed a specific muxed id.
-    return refund.destinationMuxedId === null;
+/** Compares two decimal id strings as numbers: `"042"` and `"42"` are one id. */
+function sameDecimalId(a: string, b: string): boolean {
+  const trim = (value: string) => (/^\d+$/.test(value) ? value.replace(/^0+(?=\d)/, "") : value);
+  return trim(a) === trim(b);
+}
+
+/**
+ * Whether a Horizon payment went to the destination the refund names.
+ *
+ * Horizon reports `to` as the underlying G-address even for a payment to a
+ * muxed account: `to_muxed` holds the M-address and `to_muxed_id` the
+ * sub-account id. So the G-address always has to equal `refund.destination`,
+ * and the muxed id decides the rest — both absent, or both naming the same
+ * number.
+ */
+export function refundPaysDestination(refund: Refund, payment: HorizonPayment): boolean {
+  if (payment.to !== refund.destination) return false;
+  const paidMuxedId = payment.toMuxedId ?? null;
+  if (refund.destinationMuxedId === null) return paidMuxedId === null;
+  return paidMuxedId !== null && sameDecimalId(paidMuxedId, refund.destinationMuxedId);
+}
+
+const HEX_HASH_RE = /^[0-9a-f]{64}$/i;
+const BASE64_RE = /^[A-Za-z0-9+/]+={0,2}$/;
+
+/** Strict base64 decoding, or null when the text is not base64 at all. */
+function decodeBase64(value: string): Buffer | null {
+  const text = value.trim();
+  if (text.length === 0 || text.length % 4 !== 0 || !BASE64_RE.test(text)) return null;
+  const bytes = Buffer.from(text, "base64");
+  // Node ignores non-alphabet characters instead of failing; round-tripping
+  // keeps this a parser and not a best guess.
+  return bytes.toString("base64") === text ? bytes : null;
+}
+
+/**
+ * The 32-byte digest behind a stored `MEMO_HASH` memo, or null when the stored
+ * value is not a digest. Sellers store the digest as hex; base64 is accepted
+ * too so a value copied from Horizon still matches.
+ */
+function storedHashMemoBytes(memo: string): Buffer | null {
+  const value = memo.trim();
+  if (HEX_HASH_RE.test(value)) return Buffer.from(value, "hex");
+  const bytes = decodeBase64(value);
+  return bytes !== null && bytes.length === 32 ? bytes : null;
+}
+
+/**
+ * Whether the transaction carries the memo the refund needs.
+ *
+ * Horizon's encodings differ from what a seller typed: `MEMO_TEXT` comes back
+ * as UTF-8 text, `MEMO_HASH` as base64 of the digest while the stored memo is
+ * hex, and `MEMO_ID` as a decimal string that has dropped leading zeros. Each
+ * is compared by value, never by string equality of the two encodings.
+ */
+export function refundMemoMatches(refund: Refund, tx: HorizonTransaction): boolean {
+  if (refund.memo === null) return true;
+  if (tx.memoType !== refund.memoType || tx.memo === null) return false;
+  if (refund.memoType === "hash") {
+    const wanted = storedHashMemoBytes(refund.memo);
+    const seen = decodeBase64(tx.memo);
+    return (
+      wanted !== null &&
+      wanted.length === 32 &&
+      seen !== null &&
+      seen.length === 32 &&
+      wanted.equals(seen)
+    );
   }
-  return (
-    refund.destinationMuxedId !== null &&
-    payment.toMuxed === refund.destination &&
-    payment.toMuxedId === refund.destinationMuxedId
-  );
+  // Horizon returns MEMO_ID as a decimal string, without the padding a seller
+  // may have typed; "000123456" and "123456" are the same memo.
+  if (refund.memoType === "id") return sameDecimalId(refund.memo, tx.memo);
+  return refund.memo === tx.memo;
 }
 
 type RefundPaymentMismatch = "destination" | "asset" | "amount" | "memo";
@@ -222,9 +283,7 @@ function refundPaymentMismatch(
   });
   if (!paid) return "amount";
 
-  if (refund.memo !== null && (tx.memoType !== refund.memoType || tx.memo !== refund.memo)) {
-    return "memo";
-  }
+  if (!refundMemoMatches(refund, tx)) return "memo";
   return null;
 }
 
@@ -1708,6 +1767,9 @@ export class LinkService {
     }
 
     if (!tx.successful) {
+      // The code is decoded from the transaction's result_xdr (`op_no_trust`,
+      // `tx_insufficient_fee`, …). `transaction_failed` only stands in for an
+      // XDR that could not be decoded at all, never for "unknown failure".
       await this.settleRefund(refund, "failed", tx.resultCode ?? "transaction_failed", log);
       return;
     }

@@ -1,0 +1,50 @@
+{
+  "_links": {
+    "self": {
+      "href": "https://horizon-testnet.stellar.org/transactions/15a10e6e23abb4edb08a6a586b2a63125ea196c3383aec6a539c4fa7a376372f/payments?cursor=\u0026limit=200\u0026order=asc"
+    },
+    "next": {
+      "href": "https://horizon-testnet.stellar.org/transactions/15a10e6e23abb4edb08a6a586b2a63125ea196c3383aec6a539c4fa7a376372f/payments?cursor=25866157072326657\u0026limit=200\u0026order=asc"
+    },
+    "prev": {
+      "href": "https://horizon-testnet.stellar.org/transactions/15a10e6e23abb4edb08a6a586b2a63125ea196c3383aec6a539c4fa7a376372f/payments?cursor=25866157072326657\u0026limit=200\u0026order=desc"
+    }
+  },
+  "_embedded": {
+    "records": [
+      {
+        "_links": {
+          "self": {
+            "href": "https://horizon-testnet.stellar.org/operations/25866157072326657"
+          },
+          "transaction": {
+            "href": "https://horizon-testnet.stellar.org/transactions/15a10e6e23abb4edb08a6a586b2a63125ea196c3383aec6a539c4fa7a376372f"
+          },
+          "effects": {
+            "href": "https://horizon-testnet.stellar.org/operations/25866157072326657/effects"
+          },
+          "succeeds": {
+            "href": "https://horizon-testnet.stellar.org/effects?order=desc\u0026cursor=25866157072326657"
+          },
+          "precedes": {
+            "href": "https://horizon-testnet.stellar.org/effects?order=asc\u0026cursor=25866157072326657"
+          }
+        },
+        "id": "25866157072326657",
+        "paging_token": "25866157072326657",
+        "transaction_successful": true,
+        "source_account": "GAPAJLQZPHHKQTM3MHJHCUZPA6DTABIZK7YMPXB766AMQ6F36TGYMOSE",
+        "type": "payment",
+        "type_i": 1,
+        "created_at": "2026-12-01T14:36:56Z",
+        "transaction_hash": "15a10e6e23abb4edb08a6a586b2a63125ea196c3383aec6a539c4fa7a376372f",
+        "asset_type": "credit_alphanum4",
+        "asset_code": "CDRY",
+        "asset_issuer": "GCGGSHMK4QIHLUQFG57DEUOMWYIREKR3PIEWWJYZLPNFLSGWGSUHXZ7J",
+        "from": "GAPAJLQZPHHKQTM3MHJHCUZPA6DTABIZK7YMPXB766AMQ6F36TGYMOSE",
+        "to": "GBCIPRYZBMSMTWGZEM35OAVCXKQMGXYSMIOZPPDPVWMUGKY3RJNDKRWY",
+        "amount": "31056.4100000"
+      }
+    ]
+  }
+}

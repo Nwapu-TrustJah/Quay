@@ -2,16 +2,23 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { createHorizonLookup } from "../src/horizon-lookup";
 
-// Recorded Horizon responses (issue #538): real-shaped bodies, captured once,
-// so the lookup's field mapping is exercised without a live Horizon.
-const HASH = "3b1f0c9d8e7a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d1e0f9a8b7c6d5e4f3a2b1c";
-const FAILED_HASH = "7c6d5e4f3a2b1c0d9e8f7a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d1e0f9a8b7c6d";
+// Recorded Horizon testnet responses (issue #538), captured verbatim from
+// https://horizon-testnet.stellar.org/transactions/<hash> and its `/payments`.
+// See fixtures/README.md for the hashes and ledgers.
+const MUXED_HASH = "34f247464efd9a90988c8143f9bd2de1b383c15b7e3bdca516201a485d635cea";
+const HASH_MEMO_HASH = "2cae5d78e0b4c4b6ff746d1da52b475af6f192c367b27c2aac7923d0ab336e61";
+const TEXT_MEMO_HASH = "15a10e6e23abb4edb08a6a586b2a63125ea196c3383aec6a539c4fa7a376372f";
+const FAILED_HASH = "9c141499e37b2b23072081c3de2dd8da89da23ca1dbf5a0cbcfd41256d6615e5";
+
 const USDC = {
   code: "USDC",
-  issuer: "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
+  issuer: "GCZC3VUBR5SJSBTC5LNOBCL6YXEHORPVN3NWYT4MSBTJJ25VYM2X66YU",
 };
-const BUYER = "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN";
-const REFUNDER = "GCEZWKCA5VLDNRLN3RPRJMRZOX3Z6G5CHCGSNFHEYVXM3XOJMDS674JZ";
+const SENDER = "GAUQYKKRUIDH4MMW562Z2NCGSG4YP7DWZQ367OV4HMTO5MHBP4ZDOLI7";
+// The M-address the payment was addressed to, and its underlying G-address:
+// Horizon reports `to` as the G-address even here.
+const MUXED_TO = "MAI6RTDRFHNIJ2UQQNS4H4HLE2JRDATZHEY5A5OSL2YP3VHDBS7NUAAAAAADVKEH64CHM";
+const MUXED_TO_G = "GAI6RTDRFHNIJ2UQQNS4H4HLE2JRDATZHEY5A5OSL2YP3VHDBS7NV774";
 
 function fixture<T>(name: string): T {
   return JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8")) as T;
@@ -27,51 +34,90 @@ function fetchFor(txBody: unknown, paymentsBody: unknown) {
 }
 
 describe("createHorizonLookup (issue #538)", () => {
-  it("reads a recorded successful transaction and its payment operations", async () => {
+  it("reads a recorded payment to a muxed account with Horizon's field semantics", async () => {
     const fetchImpl = fetchFor(
-      fixture("horizon-transaction-success.json"),
-      fixture("horizon-transaction-payments.json"),
+      fixture("horizon-transaction-muxed-payment.json"),
+      fixture("horizon-payments-muxed-payment.json"),
     );
     const horizon = createHorizonLookup("https://horizon.example/", fetchImpl);
 
-    expect(await horizon.getTransaction(HASH)).toEqual({
+    expect(await horizon.getTransaction(MUXED_HASH)).toEqual({
       successful: true,
-      memoType: "text",
-      memo: "deposit 7781",
-      resultCode: "tx_success",
+      memoType: null,
+      memo: null,
+      resultCode: null,
     });
 
-    // create_account is not a payment; the muxed payment carries the G-address
-    // and id a refund's destination is checked against.
-    expect(await horizon.getPayments(HASH)).toEqual([
-      { from: REFUNDER, to: BUYER, amount: "5.0000000", asset: USDC },
+    const payments = await horizon.getPayments(MUXED_HASH);
+    // `to` is the G-address even for a muxed payment; `to_muxed` is the
+    // M-address and `to_muxed_id` its sub-account id.
+    expect(payments).toEqual([
       {
-        from: REFUNDER,
-        to: "MA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN",
-        amount: "2.0000000",
-        asset: { code: "XLM", issuer: null },
-        toMuxed: BUYER,
-        toMuxedId: "42",
+        from: SENDER,
+        to: MUXED_TO_G,
+        amount: "1565.9500000",
+        asset: USDC,
+        toMuxed: MUXED_TO,
+        toMuxedId: "984123383",
       },
     ]);
+    expect(payments[0]!.to.startsWith("G")).toBe(true);
+    expect(payments[0]!.toMuxed?.startsWith("M")).toBe(true);
 
-    expect(fetchImpl).toHaveBeenCalledWith(`https://horizon.example/transactions/${HASH}`, expect.anything());
     expect(fetchImpl).toHaveBeenCalledWith(
-      `https://horizon.example/transactions/${HASH}/payments?limit=200`,
+      `https://horizon.example/transactions/${MUXED_HASH}`,
+      expect.anything(),
+    );
+    expect(fetchImpl).toHaveBeenCalledWith(
+      `https://horizon.example/transactions/${MUXED_HASH}/payments?limit=200`,
       expect.anything(),
     );
   });
 
-  it("reports a failed transaction's Horizon result code", async () => {
+  it("passes a recorded MEMO_HASH through as base64 of the digest", async () => {
     const fetchImpl = fetchFor(
-      fixture("horizon-transaction-failed.json"),
-      fixture("horizon-transaction-payments.json"),
+      fixture("horizon-transaction-hash-memo.json"),
+      fixture("horizon-payments-hash-memo.json"),
     );
     const horizon = createHorizonLookup("https://horizon.example", fetchImpl);
 
+    const tx = await horizon.getTransaction(HASH_MEMO_HASH);
+    const recorded = fixture<{ memo: string }>("horizon-transaction-hash-memo.json");
+
+    expect(tx).toMatchObject({ successful: true, memoType: "hash" });
+    // Verbatim: Horizon never returns the digest as hex, which is why a stored
+    // hex memo only matches once both sides are decoded to bytes.
+    expect(tx?.memo).toBe(recorded.memo);
+    expect(Buffer.from(tx!.memo!, "base64")).toHaveLength(32);
+  });
+
+  it("passes a recorded MEMO_TEXT through as text, not base64", async () => {
+    const fetchImpl = fetchFor(
+      fixture("horizon-transaction-text-memo.json"),
+      fixture("horizon-payments-text-memo.json"),
+    );
+    const horizon = createHorizonLookup("https://horizon.example", fetchImpl);
+
+    expect(await horizon.getTransaction(TEXT_MEMO_HASH)).toMatchObject({
+      successful: true,
+      memoType: "text",
+      memo: "CDRY:SECONDARY:OTC",
+    });
+  });
+
+  it("decodes a failed transaction's result code from result_xdr", async () => {
+    const txBody = fixture<Record<string, unknown>>("horizon-transaction-failed-payment.json");
+    // Horizon's transaction resource has no `result_code`; only the XDR.
+    expect(txBody).not.toHaveProperty("result_code");
+
+    const fetchImpl = fetchFor(txBody, fixture("horizon-payments-failed-payment.json"));
+    const horizon = createHorizonLookup("https://horizon.example", fetchImpl);
+
+    // txFailed with a payment result of paymentNoTrust: the operation's code is
+    // what explains the failure, so it wins over the generic `tx_failed`.
     expect(await horizon.getTransaction(FAILED_HASH)).toMatchObject({
       successful: false,
-      resultCode: "tx_failed",
+      resultCode: "op_no_trust",
     });
   });
 
@@ -80,8 +126,8 @@ describe("createHorizonLookup (issue #538)", () => {
       "https://horizon.example",
       (async () => new Response("nope", { status: 404 })) as unknown as typeof fetch,
     );
-    expect(await notFound.getTransaction(HASH)).toBeNull();
-    expect(await notFound.getPayments(HASH)).toEqual([]);
+    expect(await notFound.getTransaction(MUXED_HASH)).toBeNull();
+    expect(await notFound.getPayments(MUXED_HASH)).toEqual([]);
   });
 
   it("raises a status-only error for any other failure", async () => {
@@ -89,8 +135,8 @@ describe("createHorizonLookup (issue #538)", () => {
       "https://horizon.example",
       (async () => new Response("<html>secret body</html>", { status: 502 })) as unknown as typeof fetch,
     );
-    await expect(broken.getTransaction(HASH)).rejects.toThrow("Horizon answered HTTP 502");
-    await expect(broken.getTransaction(HASH)).rejects.not.toThrow(/secret/);
+    await expect(broken.getTransaction(MUXED_HASH)).rejects.toThrow("Horizon answered HTTP 502");
+    await expect(broken.getTransaction(MUXED_HASH)).rejects.not.toThrow(/secret/);
   });
 
   it("refuses to build a URL from a malformed hash", async () => {

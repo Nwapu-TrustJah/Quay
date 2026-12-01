@@ -41,3 +41,23 @@ The operation's fields are verbatim, without its `_links` block. Its
 `transaction` holds only the memo, ledger, hash and time of the parent
 transaction, fetched separately. The account file keeps only the id and the
 `data` object, which the SDK exposes as `data_attr`.
+
+## Refund confirmation fixtures (issue #538)
+
+Whole responses from `https://horizon-testnet.stellar.org`, captured verbatim on
+2026-12-01 from `/transactions/<hash>` and
+`/transactions/<hash>/payments?limit=200`. These are what the confirmation
+poller is tested against, so the tests would fail on a wrong reading of
+Horizon's field semantics instead of agreeing with it:
+
+| Transaction | Transaction file | Payments file | What it records |
+| --- | --- | --- | --- |
+| `34f247464efd9a90988c8143f9bd2de1b383c15b7e3bdca516201a485d635cea` | `horizon-transaction-muxed-payment.json` | `horizon-payments-muxed-payment.json` | A successful payment to a muxed account: `to` is the G-address, `to_muxed` the M-address, `to_muxed_id` `984123383` |
+| `2cae5d78e0b4c4b6ff746d1da52b475af6f192c367b27c2aac7923d0ab336e61` | `horizon-transaction-hash-memo.json` | `horizon-payments-hash-memo.json` | A successful transaction whose `memo_type` is `hash` and whose `memo` is base64 of the 32-byte digest |
+| `15a10e6e23abb4edb08a6a586b2a63125ea196c3383aec6a539c4fa7a376372f` | `horizon-transaction-text-memo.json` | `horizon-payments-text-memo.json` | A successful transaction whose `memo_type` is `text` and whose `memo` is the UTF-8 text, not base64 |
+| `9c141499e37b2b23072081c3de2dd8da89da23ca1dbf5a0cbcfd41256d6615e5` | `horizon-transaction-failed-payment.json` | `horizon-payments-failed-payment.json` | A failed transaction: `successful` false, no `result_code` field, and a `result_xdr` whose `paymentNoTrust` result the lookup decodes |
+
+None of the transaction files carries a `result_code` key: Horizon returns the
+outcome only inside `result_xdr`. The muxed payment's `to` starts with `G` and
+its `to_muxed` with `M`, the reverse of what the first draft of this code
+assumed.
