@@ -92,6 +92,9 @@ export default defineConfig({
             NEXT_PUBLIC_STELLAR_NETWORK: "testnet",
             NEXT_PUBLIC_OFFRAMP_MODE: "mock",
             NEXT_PUBLIC_OFFRAMP_CURRENCY: "NGN",
+            // The wallet button is where the asset choice appears; the embed
+            // layout spec (issue 5.49) needs it on.
+            NEXT_PUBLIC_ENABLE_WALLET_PAY: "true",
             NEXT_TELEMETRY_DISABLED: "1",
           },
         },

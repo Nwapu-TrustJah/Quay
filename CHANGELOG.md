@@ -95,6 +95,11 @@ docs:check-env-docs` keeps it in step with the code.
 
 ### Added
 
+- Widget: `Quay.open({ payWith: "link-asset" })`, or
+  `data-quay-pay-with="link-asset"` on a button, hides the asset choice for that
+  checkout (issue 5.49). The embed layout is tighter so the choice and the pay
+  button fit 440x680.
+
 - Checkout shows the buyer the other assets they could pay with when path
   payments are enabled (issue 5.47): the link asset first, then each quote with
   its "about" and "at most" figures and a countdown, re-quoting when the quote

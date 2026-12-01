@@ -299,6 +299,18 @@ describe("WalletPayButton", () => {
       expect(onSubmitted).toHaveBeenCalledWith("tx_abc");
     });
 
+    it("shows no choice when the merchant asked for the link asset only (issue 5.49)", async () => {
+      apiMock.getLink.mockResolvedValue(link({}, ENABLED));
+      await act(async () =>
+        root.render(<WalletPayButton initial={link({}, ENABLED)} linkAssetOnly onSubmitted={onSubmitted} />),
+      );
+      await pay();
+
+      expect(apiMock.getPayOptions).not.toHaveBeenCalled();
+      expect(container.querySelector("fieldset")).toBeNull();
+      expect(onSubmitted).toHaveBeenCalledWith("tx_abc");
+    });
+
     it("keeps the one-press flow when the account has no other options", async () => {
       apiMock.getLink.mockResolvedValue(link({}, ENABLED));
       apiMock.getPayOptions.mockResolvedValue(payOptions([]));
