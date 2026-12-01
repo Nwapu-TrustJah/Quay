@@ -102,6 +102,18 @@ docs:check-env-docs` keeps it in step with the code.
   `not_found_on_ledger` (after ten minutes) otherwise. Sellers no longer see a
   refund stay `submitted` forever.
 
+- Widget: `Quay.open({ payWith: "link-asset" })`, or
+  `data-quay-pay-with="link-asset"` on a button, hides the asset choice for that
+  checkout (issue 5.49). The embed layout is tighter so the choice and the pay
+  button fit 440x680.
+
+- Checkout shows the buyer the other assets they could pay with when path
+  payments are enabled (issue 5.47): the link asset first, then each quote with
+  its "about" and "at most" figures and a countdown, re-quoting when the quote
+  expires. **Choosing another asset is not payable yet**: paying with one says
+  so and names the link asset to use instead, until the path payment itself is
+  built (5.48). The QR code still pays in the link asset.
+
 - The network a deployment settles on is now stated on the checkout masthead,
   the dashboard, the link detail header and the demo page: `Mainnet`, or
   `Testnet: no real money`. On mainnet the demo storefront keeps the product
@@ -157,6 +169,12 @@ docs:check-env-docs` keeps it in step with the code.
 
 ### Changed
 
+- `PATH_PAYMENTS_MAX_PRICE_IMPACT_BPS` is now enforced: `GET /links/:id/pay-options`
+  leaves out paths on a market too thin for the amount, and answers
+  `"reason": "no_path"` when none survives (issue 2.18).
+- **Uptime checks and `pnpm e2e:live` now default to mainnet only.** Testnet is
+  checked only when `UPTIME_TESTNET_API_URL` (or `UPTIME_API_URL`) is set, the
+  README badges read the mainnet checks, and a cold API gets one 60 s retry.
 - **Documentation updated for mainnet dashboard and retired testnet API**:
   updated `docs/PROPOSAL.md` to point the live demo at the mainnet dashboard
   with payments marked real and cash-out directed to local testnet, updated

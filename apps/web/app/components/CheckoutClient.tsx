@@ -120,10 +120,13 @@ function postToParent(message: { type: string; linkId?: string; link?: unknown; 
 export default function CheckoutClient({
   initial,
   embed = false,
+  payWith = "any",
 }: {
   initial: LinkWithRequest;
   /** Rendered inside the widget's 440x680 iframe (issue 5.10) - drives tighter spacing/QR sizing via `.checkout--embed` (globals.css) and a smaller QR that CSS alone can't produce (the `size` prop is a real pixel value, not stylable). */
   embed?: boolean;
+  /** "link-asset" hides the asset choice for this checkout (issue 5.49): the widget's `payWith`, read from `?pay=` by the page. */
+  payWith?: "any" | "link-asset";
 }) {
   const { request } = initial;
   const [link, setLink] = useState(initial.link);
@@ -133,6 +136,7 @@ export default function CheckoutClient({
     setSubmittedTxHash(txHash);
   }, []);
   const walletPayment = { link, request };
+  const linkAssetOnly = payWith === "link-asset";
 
   // Polling state
   const [consecutiveFails, setConsecutiveFails] = useState(0);
@@ -402,7 +406,7 @@ export default function CheckoutClient({
           <div className="v">{link.txHash ?? "confirmed on-chain"}</div>
         </div>
         {WALLET_PAY_ENABLED && (
-          <WalletPayButton initial={walletPayment} onSubmitted={markSubmitted} />
+          <WalletPayButton initial={walletPayment} linkAssetOnly={linkAssetOnly} onSubmitted={markSubmitted} />
         )}
       </div>
     );
@@ -488,7 +492,12 @@ export default function CheckoutClient({
       </p>
 
       {WALLET_PAY_ENABLED && (
-        <WalletPayButton initial={walletPayment} disabled={Boolean(submittedTxHash)} onSubmitted={markSubmitted} />
+        <WalletPayButton
+          initial={walletPayment}
+          linkAssetOnly={linkAssetOnly}
+          disabled={Boolean(submittedTxHash)}
+          onSubmitted={markSubmitted}
+        />
       )}
 
       <a

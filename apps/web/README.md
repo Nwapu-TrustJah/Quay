@@ -77,4 +77,4 @@ The following variables are used exclusively by Playwright testing harnesses (`a
 
 - `CI`: When set, enables headless CI configurations, strict forbidding of `.only`, and GitHub Actions reporting.
 - `E2E_LIVE`: Set to `"1"` when running live verification tests (`pnpm e2e:live`) against live deployments.
-- `E2E_LIVE_API_URL` / `E2E_LIVE_WEB_URL`: Override the deployed API and web URLs the live project targets (defaults: the testnet demo). Local runs use ports 8788 (API) and 3100 (web), not 8787/3000.
+- `E2E_LIVE_API_URL` / `E2E_LIVE_WEB_URL`: Override the deployed API and web URLs the live project targets (defaults: the mainnet deployment, read-only; the demo checkout tests skip there because demo routes are testnet-only). Local runs use ports 8788 (API) and 3100 (web), not 8787/3000.

@@ -32,6 +32,19 @@ jobs:
         with:
           node-version: 22
 
+      # History persistence (issue 8.26): restore docs/uptime-state.json from the
+      # status branch so history accumulates across scheduled runs rather than
+      # resetting to the commit snapshot every run.
+      # A failed fetch fails the run: carrying on would publish the old
+      # committed snapshot over the accumulated history.
+      - name: Restore history from status branch
+        run: |
+          branch="$(git ls-remote --heads origin status)"
+          if [ -n "$branch" ]; then
+            git fetch origin status --depth=1
+            git show origin/status:docs/uptime-state.json > docs/uptime-state.json
+          fi
+
       - name: Run checks
         id: uptime
         env:
@@ -45,6 +58,12 @@ jobs:
           # a missing secret is never reported as an outage.
           UPTIME_API_KEY: ${{ secrets.UPTIME_API_KEY }}
           UPTIME_MAINNET_API_KEY: ${{ secrets.UPTIME_MAINNET_API_KEY }}
+          # Testnet is opt-in (issue 8.26): checked only when one of these
+          # variables holds its API URL. The unprefixed names are the old ones.
+          UPTIME_TESTNET_API_URL: ${{ vars.UPTIME_TESTNET_API_URL }}
+          UPTIME_TESTNET_WEB_URL: ${{ vars.UPTIME_TESTNET_WEB_URL }}
+          UPTIME_API_URL: ${{ vars.UPTIME_API_URL }}
+          UPTIME_WEB_URL: ${{ vars.UPTIME_WEB_URL }}
           # Mainnet is only checked once this is actually set — see
           # docs/RUNBOOK.md "Uptime monitoring". No default: an unset value
           # here must mean "not configured", never "check testnet again".

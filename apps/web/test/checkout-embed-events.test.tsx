@@ -6,11 +6,20 @@ import type { LinkWithRequest, PaymentLink } from "../lib/api";
 
 (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
 
-// Mock WalletPayButton and qrcode.react
-vi.mock("../app/components/WalletPayButton", () => ({ default: () => null }));
+// Mock the wallet button (loaded through next/dynamic) and qrcode.react. The
+// stand-in records the switch the checkout hands the real button (issue 5.49).
+vi.hoisted(() => {
+  process.env.NEXT_PUBLIC_ENABLE_WALLET_PAY = "true";
+});
+vi.mock("next/dynamic", () => ({
+  default: () => (props: { linkAssetOnly?: boolean }) => (
+    <div data-testid="wallet-pay" data-link-asset-only={String(props.linkAssetOnly ?? false)} />
+  ),
+}));
 vi.mock("qrcode.react", () => ({ QRCodeSVG: () => <svg data-testid="qr" /> }));
 
 import CheckoutClient from "../app/components/CheckoutClient";
+import PayPage from "../app/pay/[id]/page";
 import { api } from "../lib/api";
 
 function makeInitial(
@@ -303,5 +312,45 @@ describe("CheckoutClient embed postMessage events (issue 7.22)", () => {
       root!.render(<CheckoutClient initial={initial} embed={true} />);
     });
     expect(parentPostMessageSpy).not.toHaveBeenCalled();
+  });
+
+  describe("payWith (issue 5.49)", () => {
+    const walletPay = () => container.querySelector('[data-testid="wallet-pay"]')!;
+
+    it.each([
+      ["any", "active"],
+      ["link-asset", "active"],
+      ["link-asset", "underpaid"],
+    ] as const)("passes payWith=%s to the wallet button on a %s link", async (payWith, status) => {
+      getLinkSpy.mockResolvedValue(makeInitial(status));
+      await act(async () => {
+        root!.render(<CheckoutClient initial={makeInitial(status)} embed payWith={payWith} />);
+      });
+
+      expect(walletPay().getAttribute("data-link-asset-only")).toBe(String(payWith === "link-asset"));
+    });
+
+    it.each([
+      [undefined, "any"],
+      ["link-asset", "link-asset"],
+      ["something-else", "any"],
+    ])("the pay page reads ?pay=%s as %s", async (pay, expected) => {
+      getLinkSpy.mockResolvedValue(makeInitial());
+      const tree = await PayPage({
+        params: Promise.resolve({ id: "lnk_embed_test" }),
+        searchParams: Promise.resolve({ embed: "true", pay }),
+      });
+
+      let found: unknown;
+      const walk = (node: unknown) => {
+        if (Array.isArray(node)) return node.forEach(walk);
+        const element = node as { type?: unknown; props?: Record<string, unknown> } | null;
+        if (!element?.props) return;
+        if (element.type === CheckoutClient) found = element.props.payWith;
+        walk(element.props.children);
+      };
+      walk(tree);
+      expect(found).toBe(expected);
+    });
   });
 });
