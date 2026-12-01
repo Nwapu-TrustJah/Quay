@@ -804,6 +804,9 @@ export interface LinkPaymentRecord {
   /** The chain's per-operation identifier (Horizon's `pagingToken`). */
   operationId: string;
   payer: string;
+  /** The payer's M-address when the payment was sent from one (issue 2.14);
+   *  `payer` is the G-address under it. Null or absent otherwise. */
+  payerMuxed?: string | null;
   amount: string;
   asset: AssetRef;
   /** Ledger sequence the payment settled in. */
@@ -884,12 +887,18 @@ export interface RefundRepository {
   /** Applies the patch and bumps `updatedAt`; returns the updated refund, or null if unknown. */
   update(id: string, patch: RefundPatch): Promise<Refund | null>;
   /**
-   * Applies `patch` only if the refund's current status is `expectedStatus`
-   * (issue 539). Returns the updated refund on a successful transition, or
-   * null when the row is unknown or its status no longer matches — so a
-   * concurrent/retried poll tick cannot re-fire the webhook. Atomic guard.
+   * Atomically moves a refund from `from` to `to` and applies the patch, but
+   * only while its stored status is still `from`. Returns false when it had
+   * already moved (or is unknown), so two writers that read the same row, an
+   * expiry and a submit for example, cannot overwrite each other. Throws on a
+   * transition the refund state machine does not allow.
    */
-  updateIfStatus(id: string, expectedStatus: RefundStatus, patch: RefundPatch): Promise<Refund | null>;
+  transition(
+    id: string,
+    from: RefundStatus,
+    to: RefundStatus,
+    patch?: Pick<RefundPatch, "txHash" | "failureReason">,
+  ): Promise<boolean>;
 }
 
 /**

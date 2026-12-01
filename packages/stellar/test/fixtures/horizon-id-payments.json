@@ -1,0 +1,50 @@
+{
+  "_links": {
+    "self": {
+      "href": "https://horizon-testnet.stellar.org/transactions/a9cc546fe036d4061ab0d48f1507b01ab6ea44fc9499d146bf3d4aa2d248c429/payments?cursor=\u0026limit=200\u0026order=asc"
+    },
+    "next": {
+      "href": "https://horizon-testnet.stellar.org/transactions/a9cc546fe036d4061ab0d48f1507b01ab6ea44fc9499d146bf3d4aa2d248c429/payments?cursor=25861432608309249\u0026limit=200\u0026order=asc"
+    },
+    "prev": {
+      "href": "https://horizon-testnet.stellar.org/transactions/a9cc546fe036d4061ab0d48f1507b01ab6ea44fc9499d146bf3d4aa2d248c429/payments?cursor=25861432608309249\u0026limit=200\u0026order=desc"
+    }
+  },
+  "_embedded": {
+    "records": [
+      {
+        "_links": {
+          "self": {
+            "href": "https://horizon-testnet.stellar.org/operations/25861432608309249"
+          },
+          "transaction": {
+            "href": "https://horizon-testnet.stellar.org/transactions/a9cc546fe036d4061ab0d48f1507b01ab6ea44fc9499d146bf3d4aa2d248c429"
+          },
+          "effects": {
+            "href": "https://horizon-testnet.stellar.org/operations/25861432608309249/effects"
+          },
+          "succeeds": {
+            "href": "https://horizon-testnet.stellar.org/effects?order=desc\u0026cursor=25861432608309249"
+          },
+          "precedes": {
+            "href": "https://horizon-testnet.stellar.org/effects?order=asc\u0026cursor=25861432608309249"
+          }
+        },
+        "id": "25861432608309249",
+        "paging_token": "25861432608309249",
+        "transaction_successful": true,
+        "source_account": "GAYF33NNNMI2Z6VNRFXQ64D4E4SF77PM46NW3ZUZEEU5X7FCHAZCMHKU",
+        "type": "payment",
+        "type_i": 1,
+        "created_at": "2026-12-01T13:05:16Z",
+        "transaction_hash": "a9cc546fe036d4061ab0d48f1507b01ab6ea44fc9499d146bf3d4aa2d248c429",
+        "asset_type": "credit_alphanum4",
+        "asset_code": "USDC",
+        "asset_issuer": "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
+        "from": "GAYF33NNNMI2Z6VNRFXQ64D4E4SF77PM46NW3ZUZEEU5X7FCHAZCMHKU",
+        "to": "GAYF33NNNMI2Z6VNRFXQ64D4E4SF77PM46NW3ZUZEEU5X7FCHAZCMHKU",
+        "amount": "3.1700000"
+      }
+    ]
+  }
+}

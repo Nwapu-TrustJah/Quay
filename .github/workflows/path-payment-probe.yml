@@ -51,7 +51,7 @@ jobs:
           RUN_LIVE_PATH_TESTS: "1"
           # The switch the probe gates. The probe boots the API in-process from
           # this env, so without it every path payment stage would skip.
-          PATH_PAYMENTS_ENABLED: "1"
+          PATH_PAYMENTS_ENABLED: "true"
         run: |
           pnpm --filter @checkout/api exec vitest run test/live/path-payment.live.test.ts --reporter=verbose 2>&1 | tee path-payment-output.txt
           EXIT_CODE=${PIPESTATUS[0]}

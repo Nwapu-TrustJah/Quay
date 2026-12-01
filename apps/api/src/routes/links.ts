@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { Hono, type MiddlewareHandler } from "hono";
 import {
   createLinkSchema,
@@ -5,6 +6,7 @@ import {
   cashOutQuoteQuerySchema,
   transferSentSchema,
   submitPaymentSchema,
+  submitRefundSchema,
   OffRampDisabledError,
   type PaymentLink,
 } from "@checkout/core";
@@ -15,6 +17,18 @@ import { buildAuthMiddleware, requireScope, type AuthVariables } from "../middle
 import { idempotency } from "../middleware/idempotency";
 import { getLogger } from "../request-context";
 import { env } from "../env";
+import { refundsGate } from "../middleware/refunds-gate";
+
+// The body of POST /links/:id/refunds (issue 4.59). The amount and the memo are
+// checked for meaning by the service; this only fixes the shape.
+const prepareRefundSchema = z
+  .object({
+    payment: z.string().min(3).max(200),
+    amount: z.string().min(1).max(40),
+    memo: z.string().min(1).max(64).optional(),
+    memoType: z.enum(["text", "id", "hash"]).optional(),
+  })
+  .strict();
 
 export function linkRoutes(c: Container, strictRateLimit: MiddlewareHandler): Hono<{ Variables: AuthVariables }> {
   const app = new Hono<{ Variables: AuthVariables }>();
@@ -408,16 +422,14 @@ export function linkRoutes(c: Container, strictRateLimit: MiddlewareHandler): Ho
     });
   });
 
+  // Every refund route mounts this first (issue 8.29): 501 while
+  // REFUNDS_ENABLED is off, before asking who is calling.
+  const refundsFlag = refundsGate(env.refundsEnabled);
+
   // Refund destination preflight (issue 4.63 / #534). Seller-only, same
   // ownership rule as cash-out: 404, not 403, when the link is missing or
   // belongs to someone else (issue #41).
-  //
-  // TODO(8.29): replace `refundsDisabledGate` with `refundsGate(env.refundsEnabled)`
-  // from `apps/api/src/middleware/refunds-gate.ts` once PR #579 lands
-  // (https://github.com/determined-001/Quay/pull/579). That PR owns the flag.
-  // TODO(4.59): `requireScope("refunds:initiate")` uses the scope stubbed in
-  // ALL_SCOPES for issue #535 (https://github.com/determined-001/Quay/issues/535).
-  app.get("/:id/refunds/preflight", refundsDisabledGate(), auth, requireScope("refunds:initiate"), async (ctx) => {
+  app.get("/:id/refunds/preflight", refundsFlag, auth, requireScope("refunds:initiate"), async (ctx) => {
     const linkId = ctx.req.param("id");
     const payment = ctx.req.query("payment");
     const amount = ctx.req.query("amount");
@@ -448,6 +460,73 @@ export function linkRoutes(c: Container, strictRateLimit: MiddlewareHandler): Ho
     }
   });
 
+  // Prepare a refund (issue 4.59 / #535): the unsigned transaction for the
+  // seller's wallet to sign. Same gate, scope and ownership rule as the
+  // preflight above; idempotent, so a retried request with the same
+  // Idempotency-Key gets the same refund back and reserves nothing twice.
+  app.post(
+    "/:id/refunds",
+    refundsFlag,
+    strictRateLimit,
+    auth,
+    requireScope("refunds:initiate"),
+    idempotent,
+    async (ctx) => {
+      const linkId = ctx.req.param("id");
+      const parsed = prepareRefundSchema.safeParse(await safeJson(ctx));
+      if (!parsed.success) return ctx.json({ error: "invalid_body", issues: parsed.error.issues }, 400);
+      try {
+        const existing = await c.service.getLink(linkId);
+        if (!existing) return ctx.json({ error: "not_found" }, 404);
+        if (existing.link.sellerId !== ctx.get("seller").id) {
+          // 404, not 403: see the preflight route (issue #41).
+          return ctx.json({ error: "not_found" }, 404);
+        }
+        return ctx.json(await c.service.prepareRefund(linkId, parsed.data), 201);
+      } catch (err) {
+        if (err instanceof HttpError) {
+          return ctx.json({ error: err.message, ...(err.extra ?? {}) }, err.status as 400 | 404 | 409 | 422 | 501);
+        }
+        throw err;
+      }
+    },
+  );
+
+  // Relay the refund transaction the seller signed in their own wallet (issue
+  // 4.60). The service proves the envelope is exactly the transaction 4.59
+  // prepared before Horizon sees it. 202 means Horizon gave no definite answer:
+  // the refund stays `submitted` and the ledger decides.
+  app.post(
+    "/:id/refunds/:refundId/submit",
+    refundsFlag,
+    strictRateLimit,
+    auth,
+    requireScope("refunds:initiate"),
+    async (ctx) => {
+      const parsed = submitRefundSchema.safeParse(await safeJson(ctx));
+      if (!parsed.success) return ctx.json({ error: "invalid_body", issues: parsed.error.issues }, 400);
+      const linkId = ctx.req.param("id");
+      try {
+        // Ownership first: a link id alone must not let one seller submit a
+        // refund against another seller's link (issue #41).
+        const existing = await c.service.getLink(linkId);
+        if (!existing) return ctx.json({ error: "not_found" }, 404);
+        if (existing.link.sellerId !== ctx.get("seller").id) {
+          return ctx.json({ error: "not_found" }, 404);
+        }
+        const result = await c.service.submitRefund(linkId, ctx.req.param("refundId"), parsed.data.signedXdr, {
+          logger: getLogger(ctx),
+        });
+        return ctx.json(result, result.outcome === "unknown" ? 202 : 200);
+      } catch (err) {
+        if (err instanceof HttpError) {
+          return ctx.json({ error: err.message, ...(err.extra ?? {}) }, err.status as 400 | 404 | 409 | 501);
+        }
+        throw err;
+      }
+    },
+  );
+
   // Seller voids a link they created by mistake. Idempotent: cancelling an
   // already-`cancelled` link is a successful no-op. Any state from which
   // `cancelled` is not reachable is rejected with 409 (the on-chain payment
@@ -473,21 +552,6 @@ export function linkRoutes(c: Container, strictRateLimit: MiddlewareHandler): Ho
   });
 
   return app;
-}
-
-/**
- * TODO(8.29): stand-in for `refundsGate` from PR #579
- * (https://github.com/determined-001/Quay/pull/579). Refunds stay off unless
- * REFUNDS_ENABLED is exactly "1" or "true" — the same two values that PR reads.
- * Anything else, including unset, is 501 `refunds_disabled`, and it is mounted
- * first so a disabled deployment does not ask for credentials.
- */
-function refundsDisabledGate(): MiddlewareHandler {
-  return async (ctx, next) => {
-    const raw = process.env.REFUNDS_ENABLED;
-    if (raw !== "1" && raw !== "true") return ctx.json({ error: "refunds_disabled" }, 501);
-    await next();
-  };
 }
 
 /**
