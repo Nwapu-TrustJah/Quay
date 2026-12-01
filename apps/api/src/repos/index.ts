@@ -67,6 +67,7 @@ import {
   prefillConsents,
   sellerProfile,
   refunds,
+  invoiceCounters,
 } from "../db/schema";
 import { ProfileFieldRejectedError, fromStroops, sep9Field, toStroops } from "@checkout/core";
 import { newId } from "../services/ids";
@@ -303,6 +304,7 @@ export class DrizzleLinkRepository implements LinkRepository {
         txHash: payment.txHash,
         operationId: payment.operationId,
         payer: payment.payer,
+        payerMuxed: payment.payerMuxed ?? null,
         amount: payment.amount,
         assetCode: payment.asset.code,
         assetIssuer: payment.asset.issuer,
@@ -350,6 +352,7 @@ export class DrizzleLinkRepository implements LinkRepository {
       // NULL only on rows written before the operation column existed.
       operationId: r.operationId ?? "",
       payer: r.payer,
+      payerMuxed: r.payerMuxed ?? null,
       amount: r.amount,
       asset: { code: r.assetCode, issuer: r.assetIssuer ?? null },
       ledger: r.ledger ?? 0,
@@ -2033,3 +2036,27 @@ export class DrizzleApiKeyRepository {
       .where(eq(apiKeys.id, id));
   }
 }
+
+export interface InvoiceCounterRepository {
+  next(sellerId: string): Promise<number>;
+}
+
+export class DrizzleInvoiceCounterRepository implements InvoiceCounterRepository {
+  constructor(private readonly db: DB) {}
+
+  async next(sellerId: string): Promise<number> {
+    const [row] = await this.db
+      .insert(invoiceCounters)
+      .values({ sellerId, lastNumber: 1 })
+      .onConflictDoUpdate({
+        target: invoiceCounters.sellerId,
+        set: { lastNumber: sql`${invoiceCounters.lastNumber} + 1` },
+      })
+      .returning({ lastNumber: invoiceCounters.lastNumber });
+    if (!row) {
+      throw new Error(`Failed to allocate invoice number for seller ${sellerId}`);
+    }
+    return row.lastNumber;
+  }
+}
+

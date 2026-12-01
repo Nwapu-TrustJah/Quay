@@ -130,6 +130,18 @@ if (!OFFRAMP_PROTOCOLS.includes(offrampProtocol)) {
   );
 }
 
+function parseInvoicesEnabled(net: StellarNetwork): boolean {
+  const raw = process.env.INVOICES_ENABLED;
+  if (raw === undefined || raw === "") {
+    return net !== "public";
+  }
+  if (raw !== "true" && raw !== "false") {
+    throw new Error(`INVOICES_ENABLED must be "true" or "false", got "${raw}"`);
+  }
+  return raw === "true";
+}
+const invoicesEnabled = parseInvoicesEnabled(network);
+
 // ---------------------------------------------------------------------------
 // Mainnet guardrails.
 // ---------------------------------------------------------------------------
@@ -369,6 +381,14 @@ export const env = {
   // routes/test-only.ts for exactly what the synthetic payment does and does
   // not verify.
   e2eTestMode: process.env.E2E_TEST_MODE === "1",
+  // Seller-signed refunds (issue 8.29). Off unless explicitly switched on:
+  // every refund is built and signed by the seller's own wallet, and a
+  // half-built refund button on a live dashboard is a real-money risk. "1" or
+  // "true" is on; anything else, including unset, is off. The gate to mount
+  // with this value is refundsGate in middleware/refunds-gate.ts (the preflight
+  // route in routes/links.ts still uses its own stand-in with the same rule).
+  // render.mainnet.yaml keeps it off until issue 5.46 passes on testnet.
+  refundsEnabled: process.env.REFUNDS_ENABLED === "1" || process.env.REFUNDS_ENABLED === "true",
   // Optional comma-separated list of previous 32-byte hex keys used for decrypting
   // older KYC records during key rotation.
   kycEncryptionKeyPrevious: process.env.KYC_ENCRYPTION_KEY_PREVIOUS || undefined,
@@ -383,6 +403,9 @@ export const env = {
   // Pay options whose full-amount price is more than this many basis points
   // worse than a 1% quote are hidden as too thin (issue #547). Default 300.
   pathPaymentsMaxPriceImpactBps: num("PATH_PAYMENTS_MAX_PRICE_IMPACT_BPS", 300),
+  // Invoices capability flag (issue 8.31). Defaults to false on public, true
+  // on testnet / local dev. Set explicitly via INVOICES_ENABLED="true"|"false".
+  invoicesEnabled,
   // Which assets a buyer may pay a link with through a path payment (issue
   // 4.64): a comma-separated allowlist such as "native,EURC:GDHU...". Unset
   // means native (XLM) alone, so no asset is offered that nobody chose to
