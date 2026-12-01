@@ -154,6 +154,11 @@ export default function PayWithChoice({
               type="radio"
               name="payAsset"
               value={asset.code}
+              // Without this the computed name runs the amount into the code
+              // ("10USDC"); the visible text, spaced, is what should be read.
+              aria-label={
+                entry === null ? `${linkAmount} ${asset.code}` : formatPayOption(entry)
+              }
               checked={selectedIndex === index}
               onChange={() => choose(index)}
             />

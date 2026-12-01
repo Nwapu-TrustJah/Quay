@@ -349,6 +349,8 @@ describe("WalletPayButton", () => {
       // The group is entered at its first radio, so Tab and Shift+Tab move past
       // the whole choice rather than through every option.
       expect(document.activeElement).toBe(inputs[0]);
+      // Spaced like the visible text: the computed name is not "10USDC".
+      expect(inputs[0]!.getAttribute("aria-label")).toBe("10 USDC");
 
       const status = fieldset.querySelector('[role="status"]')!;
       expect(status.getAttribute("aria-live")).toBe("polite");
@@ -440,6 +442,37 @@ describe("WalletPayButton", () => {
         "about 25.0000000 XLM, at most 25.2500000 XLM",
       );
       expect(button().textContent).toBe("Pay with XLM");
+    });
+
+    it("re-reads the link at press time, so a link settled elsewhere is refused", async () => {
+      const build = vi.fn(async (_context: PaymentBuildContext) => "UNSIGNED_XDR");
+      apiMock.getLink
+        .mockResolvedValueOnce(link({}, ENABLED))
+        .mockResolvedValueOnce(link({ status: "paid" }, ENABLED));
+      await mount(link(), build);
+      await pay();
+      expect(container.querySelector("fieldset")).not.toBeNull();
+
+      await pay();
+      expect(alertText()).toContain("could not be prepared");
+      expect(build).not.toHaveBeenCalled();
+      expect(wallet.signTransaction).not.toHaveBeenCalled();
+    });
+
+    it("draws the amount just read, which is the amount the builder signs", async () => {
+      const build = vi.fn(async (_context: PaymentBuildContext) => "UNSIGNED_XDR");
+      apiMock.getLink
+        .mockResolvedValueOnce(link({}, ENABLED))
+        .mockResolvedValueOnce(link({ status: "underpaid", paidAmount: "4" }, ENABLED));
+      await mount(link(), build);
+      await pay();
+      expect(radios()[0]!.closest("label")!.textContent).toBe("10 USDC");
+
+      await pay();
+      expect(radios()[0]!.closest("label")!.textContent).toBe("6 USDC");
+      const context = build.mock.calls[0]![0] as PaymentBuildContext;
+      expect(context.initial.link.status).toBe("underpaid");
+      expect(context.initial.link.paidAmount).toBe("4");
     });
 
     it("says plainly that a chosen asset cannot be paid yet, until 5.48 lands", async () => {

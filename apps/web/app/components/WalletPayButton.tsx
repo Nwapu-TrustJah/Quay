@@ -87,9 +87,37 @@ export default function WalletPayButton({ initial, disabled = false, onSubmitted
   /** Build, sign and submit. Nothing here knows which asset was chosen — the
    *  builder does, and that is the whole point of the 5.47 → 5.48 seam. */
   const submit = useCallback(
-    async (address: string, current: LinkWithRequest, payOption: PayOption | null) => {
+    async (address: string, payOption: PayOption | null) => {
       const build = buildTransaction ?? buildPaymentXdr;
-      const unsignedXdr = await build({ address, initial: current, payOption });
+
+      // The quote is a snapshot and the builder signs whatever it is handed:
+      // between the quote and this press the link can be part-paid, cancelled
+      // or expire, and the wallet can move networks. Re-read both now so the
+      // amount built is the amount on screen and the link is still payable at
+      // the moment of signing.
+      const fresh = await api.getLink(initial.link.id);
+      if (fresh.link.status !== "active" && fresh.link.status !== "underpaid") {
+        throw new WalletPaymentError("unavailable", "This payment link is no longer available.");
+      }
+      const walletNetwork = await getWalletNetwork().catch(() => null);
+      if (walletNetwork && walletNetwork.networkPassphrase !== NETWORK_PASSPHRASE) {
+        throw new WalletPaymentError("wrong_network", "The wallet is connected to the wrong Stellar network.");
+      }
+      const owed = outstandingStroops(fresh);
+      if (owed <= 0n) {
+        throw new WalletPaymentError("unavailable", "This payment link is already fully paid.");
+      }
+
+      // The link-asset line draws `quote.amount`, so keep it equal to the
+      // amount just read rather than to a quote that may have gone stale.
+      const amount = fromStroops(owed);
+      setChoice((prev) =>
+        prev && prev.quote.amount !== amount
+          ? { ...prev, link: fresh, quote: { ...prev.quote, amount } }
+          : prev,
+      );
+
+      const unsignedXdr = await build({ address, initial: fresh, payOption });
       const signedXdr = await signTransaction(unsignedXdr, address).catch((cause) => {
         throw new WalletPaymentError("user_rejected", walletErrorMessage(cause));
       });
@@ -105,7 +133,7 @@ export default function WalletPayButton({ initial, disabled = false, onSubmitted
     try {
       // Already chose an asset: this press pays with it.
       if (choice) {
-        await submit(choice.address, choice.link, choice.selected);
+        await submit(choice.address, choice.selected);
         return;
       }
 
@@ -136,7 +164,7 @@ export default function WalletPayButton({ initial, disabled = false, onSubmitted
         }
       }
 
-      await submit(address, current, null);
+      await submit(address, null);
     } catch (cause) {
       if (cause instanceof WalletPaymentError) {
         setError(cause.code);
@@ -212,6 +240,13 @@ export default function WalletPayButton({ initial, disabled = false, onSubmitted
   );
 }
 
+/** What a link still owes, in stroops — the figure the builder signs. */
+export function outstandingStroops(initial: LinkWithRequest): bigint {
+  return initial.link.status === "underpaid"
+    ? toStroops(initial.link.amount) - toStroops(initial.link.paidAmount ?? "0")
+    : toStroops(initial.request.amount);
+}
+
 export async function buildPaymentXdr({ address, initial, payOption }: PaymentBuildContext): Promise<string> {
   // Issue 5.48 constructs the path payment for a chosen foreign asset. Until it
   // lands this builder can only pay the link asset, so it refuses a choice it
@@ -235,9 +270,7 @@ export async function buildPaymentXdr({ address, initial, payOption }: PaymentBu
   }
 
   const expected = initial.request.asset;
-  const outstanding = initial.link.status === "underpaid"
-    ? toStroops(initial.link.amount) - toStroops(initial.link.paidAmount ?? "0")
-    : toStroops(initial.request.amount);
+  const outstanding = outstandingStroops(initial);
   if (outstanding <= 0n) {
     throw new WalletPaymentError("unavailable", "This payment link is already fully paid.");
   }
