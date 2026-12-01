@@ -3,6 +3,7 @@ import Dashboard from "../components/Dashboard";
 import Logo from "../components/Logo";
 import SessionGate from "../components/SessionGate";
 import ThemeToggle from "../components/ThemeToggle";
+import "../sheet.css";
 import "../dashboard.css";
 
 export const metadata: Metadata = { title: "Dashboard" };

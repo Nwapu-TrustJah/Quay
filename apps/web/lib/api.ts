@@ -132,8 +132,8 @@ export interface PreparedRefund {
   /** Base64 transaction envelope. The server never signs it. */
   xdr: string;
   networkPassphrase: string;
-  /** When the transaction's time bounds expire. The route currently returns an ISO string; accept epoch ms too. */
-  expiresAt: string | number;
+  /** ISO time after which the transaction can no longer be submitted. */
+  expiresAt: string;
 }
 
 export interface PrepareRefundInput {
@@ -387,8 +387,7 @@ export type ApiErrorCode =
   | "invalid_operations" // 400: not exactly one payment operation
   | "source_mismatch" // 400: an operation source differs from the transaction source
   | "transaction_mismatch" // 400: the signed transaction is not the one that was prepared
-  | "fee_bump_not_supported" // 400: a fee-bump envelope was returned
-  | "memo_required"; // 400/422: the buyer's account needs a deposit memo
+  | "fee_bump_not_supported"; // 400: a fee-bump envelope was returned
 
 const BY_REASON_409: Record<string, ApiErrorCode> = {
   insufficient_balance: "insufficient_balance",
@@ -403,6 +402,10 @@ const EXPLICIT: Record<string, ApiErrorCode> = {
   anchor_unavailable: "anchor_unavailable",
   offramp_disabled: "offramp_disabled",
   refunds_disabled: "refunds_disabled",
+  // 409s the refund sheet has to tell apart, so they win over the generic one.
+  refund_expired: "refund_expired",
+  refund_not_prepared: "refund_not_prepared",
+  refund_exceeds_refundable: "refund_exceeds_refundable",
   request_in_progress: "request_in_progress",
   idempotency_key_reuse: "request_in_progress",
   challenge_rejected: "challenge_rejected",
@@ -421,9 +424,6 @@ const BY_CODE: Record<string, ApiErrorCode> = {
   unauthorized: "unauthorized",
   rate_limited: "rate_limited",
   refund_destination_cannot_receive: "refund_destination_cannot_receive",
-  refund_exceeds_refundable: "refund_exceeds_refundable",
-  refund_expired: "refund_expired",
-  refund_not_prepared: "refund_not_prepared",
   invalid_refund_amount: "invalid_refund_amount",
   invalid_memo: "invalid_memo",
   malformed_xdr: "malformed_xdr",
@@ -431,7 +431,6 @@ const BY_CODE: Record<string, ApiErrorCode> = {
   source_mismatch: "source_mismatch",
   transaction_mismatch: "transaction_mismatch",
   fee_bump_not_supported: "fee_bump_not_supported",
-  memo_required: "memo_required",
 };
 
 /**
@@ -572,8 +571,6 @@ export function describeError(err: CheckoutError): string {
       return "The signed transaction did not match the prepared refund. Start again and sign the exact transaction.";
     case "fee_bump_not_supported":
       return "The wallet returned a fee-bump transaction, which refunds do not support. Nothing was sent.";
-    case "memo_required":
-      return "The buyer's account needs a memo. Add their deposit memo and try again.";
     default:
       return "An unexpected error occurred. Please try again.";
   }
@@ -650,6 +647,9 @@ async function http<T>(path: string, init?: RequestInit & { idempotencyKey?: str
     const missingFields = Array.isArray(rawMissing) ? (rawMissing as string[]) : undefined;
     const code: ApiErrorCode = classifyError(res.status, body);
     const detail = typeof message === "string" ? message : (apiCode ?? res.statusText);
+    // The refund preflight answers in plain words and describeError shows them,
+    // so for that one code `message` is kept with the details.
+    if (code === "refund_destination_cannot_receive" && typeof message === "string") details.message = message;
     throw new CheckoutError(code, res.status, detail, missingFields, details);
   }
 
@@ -783,9 +783,10 @@ export const api = {
       idempotencyKey,
     }),
 
-  /** Relay the seller-signed refund. Confirmation still comes from the ledger. */
+  /** Relay the seller-signed refund. Confirmation still comes from the ledger.
+   *  `outcome: "unknown"` (202) means Horizon gave no definite answer. */
   submitRefund: (id: string, refundId: string, signedXdr: string) =>
-    http<{ txHash: string }>(`/links/${id}/refunds/${refundId}/submit`, {
+    http<{ txHash: string; outcome: "submitted" | "replayed" | "unknown" }>(`/links/${id}/refunds/${refundId}/submit`, {
       method: "POST",
       body: JSON.stringify({ signedXdr }),
     }),

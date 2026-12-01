@@ -1,4 +1,4 @@
-import { Horizon, encodeMuxedAccount, encodeMuxedAccountToAddress, StrKey } from "@stellar/stellar-sdk";
+import { Horizon, MuxedAccount, encodeMuxedAccount, encodeMuxedAccountToAddress, StrKey } from "@stellar/stellar-sdk";
 import type { AssetRef, PaymentRequest, RailPort } from "@checkout/core";
 import { buildSep7PayUri, CannotReceiveError, isNative } from "@checkout/core";
 import type { StellarConfig } from "./asset";
@@ -19,6 +19,13 @@ export function muxedFor(account: string, id: string): string {
     throw new Error(`muxedFor: account must be a G-address, got "${account}"`);
   }
   return encodeMuxedAccountToAddress(encodeMuxedAccount(account, id));
+}
+
+/** The reverse of `muxedFor`: the G-address and, for an M-address, its id. */
+export function splitMuxed(address: string): { account: string; muxedId: string | null } {
+  if (!StrKey.isValidMed25519PublicKey(address)) return { account: address, muxedId: null };
+  const muxed = MuxedAccount.fromAddress(address, "0");
+  return { account: muxed.baseAccount().accountId(), muxedId: muxed.id() };
 }
 
 /** Non-custodial settlement rail: the payer pays the seller's wallet directly.

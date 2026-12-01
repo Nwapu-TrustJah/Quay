@@ -1,0 +1,50 @@
+{
+  "_links": {
+    "self": {
+      "href": "https://horizon-testnet.stellar.org/transactions/d6ba8edc0d7c9993d6dcbaf15d82611c9b8c92ddfcd23a64e7bcc6d0ac5c3523/payments?cursor=\u0026limit=200\u0026order=asc"
+    },
+    "next": {
+      "href": "https://horizon-testnet.stellar.org/transactions/d6ba8edc0d7c9993d6dcbaf15d82611c9b8c92ddfcd23a64e7bcc6d0ac5c3523/payments?cursor=25861393953595393\u0026limit=200\u0026order=asc"
+    },
+    "prev": {
+      "href": "https://horizon-testnet.stellar.org/transactions/d6ba8edc0d7c9993d6dcbaf15d82611c9b8c92ddfcd23a64e7bcc6d0ac5c3523/payments?cursor=25861393953595393\u0026limit=200\u0026order=desc"
+    }
+  },
+  "_embedded": {
+    "records": [
+      {
+        "_links": {
+          "self": {
+            "href": "https://horizon-testnet.stellar.org/operations/25861393953595393"
+          },
+          "transaction": {
+            "href": "https://horizon-testnet.stellar.org/transactions/d6ba8edc0d7c9993d6dcbaf15d82611c9b8c92ddfcd23a64e7bcc6d0ac5c3523"
+          },
+          "effects": {
+            "href": "https://horizon-testnet.stellar.org/operations/25861393953595393/effects"
+          },
+          "succeeds": {
+            "href": "https://horizon-testnet.stellar.org/effects?order=desc\u0026cursor=25861393953595393"
+          },
+          "precedes": {
+            "href": "https://horizon-testnet.stellar.org/effects?order=asc\u0026cursor=25861393953595393"
+          }
+        },
+        "id": "25861393953595393",
+        "paging_token": "25861393953595393",
+        "transaction_successful": true,
+        "source_account": "GDERBIZLIRRMQFPK6NU3YTI4RMJIWWWQPRMY5JVU3BFHHH3SXS2QRS2R",
+        "type": "payment",
+        "type_i": 1,
+        "created_at": "2026-12-01T13:04:31Z",
+        "transaction_hash": "d6ba8edc0d7c9993d6dcbaf15d82611c9b8c92ddfcd23a64e7bcc6d0ac5c3523",
+        "asset_type": "credit_alphanum4",
+        "asset_code": "USDC",
+        "asset_issuer": "GCBXRWVPZO6QJB2WKL6ZIO7YDJEMH2UQEQUMBLWK3VVGZS6HHYCFAQED",
+        "from": "GDERBIZLIRRMQFPK6NU3YTI4RMJIWWWQPRMY5JVU3BFHHH3SXS2QRS2R",
+        "to": "GAT54CPX7LVX3LCH5VGNUFX3UUONRTYI62YA4NRSB3X7OF3KRZ75V2KT",
+        "amount": "1.0000000"
+      }
+    ]
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "_links": {
+    "self": {
+      "href": "https://horizon-testnet.stellar.org/transactions/3b3bd0b7d7afccdc106d170c902dd6091446800c8dd55d1f31377962438dd598/payments?cursor=\u0026limit=200\u0026order=asc"
+    },
+    "next": {
+      "href": "https://horizon-testnet.stellar.org/transactions/3b3bd0b7d7afccdc106d170c902dd6091446800c8dd55d1f31377962438dd598/payments?cursor=25861419723403265\u0026limit=200\u0026order=asc"
+    },
+    "prev": {
+      "href": "https://horizon-testnet.stellar.org/transactions/3b3bd0b7d7afccdc106d170c902dd6091446800c8dd55d1f31377962438dd598/payments?cursor=25861419723403265\u0026limit=200\u0026order=desc"
+    }
+  },
+  "_embedded": {
+    "records": [
+      {
+        "_links": {
+          "self": {
+            "href": "https://horizon-testnet.stellar.org/operations/25861419723403265"
+          },
+          "transaction": {
+            "href": "https://horizon-testnet.stellar.org/transactions/3b3bd0b7d7afccdc106d170c902dd6091446800c8dd55d1f31377962438dd598"
+          },
+          "effects": {
+            "href": "https://horizon-testnet.stellar.org/operations/25861419723403265/effects"
+          },
+          "succeeds": {
+            "href": "https://horizon-testnet.stellar.org/effects?order=desc\u0026cursor=25861419723403265"
+          },
+          "precedes": {
+            "href": "https://horizon-testnet.stellar.org/effects?order=asc\u0026cursor=25861419723403265"
+          }
+        },
+        "id": "25861419723403265",
+        "paging_token": "25861419723403265",
+        "transaction_successful": true,
+        "source_account": "GD64X2WOT23F3INTH3IXP4B4YGEPGPW6ZGXWQSGTFNQPUCGRN7WWAKQS",
+        "type": "payment",
+        "type_i": 1,
+        "created_at": "2026-12-01T13:05:01Z",
+        "transaction_hash": "3b3bd0b7d7afccdc106d170c902dd6091446800c8dd55d1f31377962438dd598",
+        "asset_type": "native",
+        "from": "GD64X2WOT23F3INTH3IXP4B4YGEPGPW6ZGXWQSGTFNQPUCGRN7WWAKQS",
+        "to": "GD64X2WOT23F3INTH3IXP4B4YGEPGPW6ZGXWQSGTFNQPUCGRN7WWAKQS",
+        "amount": "0.0000001"
+      }
+    ]
+  }
+}

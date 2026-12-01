@@ -256,7 +256,7 @@ describe.skipIf(!LIVE_PATH)("Path payment live testnet (live)", () => {
         // The switch the probe exists to gate. Without it the API refuses every
         // path payment stage below, so a probe run that cannot turn it on would
         // be testing the off-switch.
-        PATH_PAYMENTS_ENABLED: "1",
+        PATH_PAYMENTS_ENABLED: "true",
         PATH_PAYMENTS_SOURCE_ASSETS: "native",
       });
 

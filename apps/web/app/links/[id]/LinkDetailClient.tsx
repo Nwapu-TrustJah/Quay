@@ -500,8 +500,7 @@ export function LinkDetailClient({ id }: { id: string }) {
           linkDestination={link.destination}
           asset={link.asset}
           payments={payments}
-          onClose={() => setRefundOpen(false)}
-          onSubmitted={() => {
+          onClose={() => {
             setRefundOpen(false);
             void loadDetail();
           }}

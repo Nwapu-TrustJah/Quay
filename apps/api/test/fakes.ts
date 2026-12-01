@@ -1,4 +1,5 @@
 import {
+  assertRefundTransition,
   fromStroops,
   toStroops,
   type AssetRef,
@@ -528,5 +529,21 @@ export class FakeRefundRepository implements RefundRepository {
     const next: Refund = { ...r, ...patch, updatedAt: Date.now() };
     this.byId.set(id, next);
     return { ...next, asset: { ...next.asset } };
+  }
+
+  /** The same conditional write as the table's. Nothing is awaited between the
+   *  status check and the write. */
+  async transition(
+    id: string,
+    from: RefundStatus,
+    to: RefundStatus,
+    patch: Pick<RefundPatch, "txHash" | "failureReason"> = {},
+  ): Promise<boolean> {
+    assertRefundTransition(from, to);
+    const r = this.byId.get(id);
+    if (!r || r.status !== from) return false;
+    if (patch.txHash !== undefined) this.assertTxHashFree(id, patch.txHash);
+    this.byId.set(id, { ...r, ...patch, status: to, updatedAt: Date.now() });
+    return true;
   }
 }

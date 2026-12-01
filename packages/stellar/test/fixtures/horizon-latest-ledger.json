@@ -1,0 +1,57 @@
+{
+  "_links": {
+    "self": {
+      "href": "https://horizon-testnet.stellar.org/ledgers?cursor=\u0026limit=1\u0026order=desc"
+    },
+    "next": {
+      "href": "https://horizon-testnet.stellar.org/ledgers?cursor=25861608701952000\u0026limit=1\u0026order=desc"
+    },
+    "prev": {
+      "href": "https://horizon-testnet.stellar.org/ledgers?cursor=25861608701952000\u0026limit=1\u0026order=asc"
+    }
+  },
+  "_embedded": {
+    "records": [
+      {
+        "_links": {
+          "self": {
+            "href": "https://horizon-testnet.stellar.org/ledgers/6021375"
+          },
+          "transactions": {
+            "href": "https://horizon-testnet.stellar.org/ledgers/6021375/transactions{?cursor,limit,order}",
+            "templated": true
+          },
+          "operations": {
+            "href": "https://horizon-testnet.stellar.org/ledgers/6021375/operations{?cursor,limit,order}",
+            "templated": true
+          },
+          "payments": {
+            "href": "https://horizon-testnet.stellar.org/ledgers/6021375/payments{?cursor,limit,order}",
+            "templated": true
+          },
+          "effects": {
+            "href": "https://horizon-testnet.stellar.org/ledgers/6021375/effects{?cursor,limit,order}",
+            "templated": true
+          }
+        },
+        "id": "6a4c39d171e74c8526af4a6c401812a059bd4ea86511ffe70e0e72ab27fddcd5",
+        "paging_token": "25861608701952000",
+        "hash": "6a4c39d171e74c8526af4a6c401812a059bd4ea86511ffe70e0e72ab27fddcd5",
+        "prev_hash": "5b9c0fc9fc68b3fbe6474954cb6b9af69d4c1487698ae068494ac157f2936af6",
+        "sequence": 6021375,
+        "successful_transaction_count": 20,
+        "failed_transaction_count": 1,
+        "operation_count": 23,
+        "tx_set_operation_count": 24,
+        "closed_at": "2026-12-01T13:08:41Z",
+        "total_coins": "100000000000.0000000",
+        "fee_pool": "5041320.4725439",
+        "base_fee_in_stroops": 100,
+        "base_reserve_in_stroops": 5000000,
+        "max_tx_set_size": 200,
+        "protocol_version": 30,
+        "header_xdr": "AAAAHlucD8n8aLP75kdJVMtrmvadTBSHaYrgaElKwVfyk2r2j4NUo3pi5ilYXs7oZ/MphKTfgRufQm10qhFY+FSmWmYAAAAAaw7G2QAAAAAAAAADAAABojG4wP4AAAAA1XJp2WJQ90ltB5vi6DUSNu//6NOcLga/q7FCHxf8ZxwAAABAtn4xW1kBWs7qTPOIV86y5E6ui8OOyI9lY304TYSULgJ708s2OFifzoFcH8zaYLWaPCkG3Z4Jc089v9ea9KSYCIj9TJWbh+dvvSfxZeMDoGgy0BIRB4aZiu27AAAn/8VAs0JTwjvsJuhABxAVaEy4WDHqOzsIXxPixyTRzEFxSKIAW+D/DeC2s6dkAAAAAC3ZvSjevwAAAAAAAAAAABA0PgAAAGQATEtAAAAAyB5cVA+6nUid5bjApsKLP0NnjRtLa5k4lJ8++vBzacgKtboSbnQYgcgiGdhtkC0w6Cl2ZCMalW7MReuQtxKc4UHWoC699IMB8maq2Xic40eIcSZ2I9X6qQuPHJYrRbp/VUTAaAz0AcKXg+0YuEt37ZCofX9OhI4/zMdPViWaDD1oAAAAAA=="
+      }
+    ]
+  }
+}

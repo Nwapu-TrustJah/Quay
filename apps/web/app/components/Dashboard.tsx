@@ -447,11 +447,12 @@ export default function Dashboard() {
           linkId={refundLink.id}
           linkDestination={refundLink.destination}
           asset={refundLink.asset}
-          onClose={() => setRefundLinkId(null)}
-          onSubmitted={() => {
+          onClose={() => {
             setRefundLinkId(null);
             void refresh();
           }}
+          // Refresh behind the sheet; it stays open to say the refund landed.
+          onSubmitted={() => void refresh()}
         />
       )}
 
