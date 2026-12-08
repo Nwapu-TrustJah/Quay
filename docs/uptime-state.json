@@ -3,7 +3,7 @@
     "api": {
       "consecutiveFailures": 1,
       "lastStatus": "down",
-      "lastCheckedAt": "2026-12-08T08:41:26.759Z",
+      "lastCheckedAt": "2026-12-08T20:55:45.778Z",
       "today": {
         "date": "2026-12-08",
         "up": 0,
@@ -126,7 +126,7 @@
     "web": {
       "consecutiveFailures": 0,
       "lastStatus": "up",
-      "lastCheckedAt": "2026-12-08T08:41:27.012Z",
+      "lastCheckedAt": "2026-12-08T20:55:45.935Z",
       "today": {
         "date": "2026-12-08",
         "up": 1,
